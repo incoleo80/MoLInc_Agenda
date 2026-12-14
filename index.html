@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14181F">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MoLInc Agenda">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" href="logo_2.jpg">
+    <link id="manifest-link" rel="manifest" href="manifest.json">
+    <title>MoLInc Srls - Agenda &amp; Interventi</title>
+    <!-- Caricamento Tailwind CSS per interfaccia mobile pulita e responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Definito in anticipo così <img> può richiamarlo in caso di errore di caricamento del logo
+        window.handleLogoLoadError = function(imgEl) {
+            if (!imgEl) return;
+            if (imgEl.dataset.fallbackTried === '0') {
+                imgEl.dataset.fallbackTried = '1';
+                imgEl.src = 'logo.jpg';
+            } else {
+                imgEl.onerror = null;
+                imgEl.src = 'https://placehold.co/160x64/14181F/38BDF8?text=MoLInc+Srls';
+            }
+        };
+    </script>
+    <!-- Font Inter per massima leggibilità su schermo smartphone -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Icone Phosphor per un'interfaccia mobile chiara e intuitiva -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .safe-bottom {
+            padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+    <!-- Contenitore principale mobile-first -->
+    <div id="app" class="max-w-xl mx-auto min-h-screen flex flex-col relative bg-slate-950">
+
+        <!-- Intestazione fissa in alto con Logo MoLInc Srls, Operatore e Stato Sincronizzazione -->
+        <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3.5 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <!-- Logo MoLInc Srls -->
+                <button type="button" onclick="switchTab('agenda')" class="flex items-center gap-2.5 text-left focus:outline-none min-w-0">
+                    <img id="brand-logo-img"
+                         src="logo_2.jpg"
+                         data-fallback-tried="0"
+                         onerror="window.handleLogoLoadError(this)"
+                         alt="Logo MoLInc Srls"
+                         class="h-11 w-auto max-w-[132px] object-contain rounded-lg bg-white px-1.5 py-0.5 shrink-0">
+                    <div class="min-w-0">
+                        <div class="text-sm font-extrabold tracking-tight leading-tight truncate">MoLInc <span class="text-sky-400">Srls</span></div>
+                        <div class="text-[11px] text-slate-400 truncate">Agenda &amp; Interventi</div>
+                    </div>
+                </button>
+
+                <!-- Controlli Destra: Operatore Attivo + Indicatore Sincronizzazione -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="operator-toggle-btn"
+                            type="button"
+                            onclick="toggleOperator()"
+                            title="Cambia operatore attivo"
+                            class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-100 transition">
+                        <i id="operator-icon" class="ph-bold ph-user-gear text-sky-400 text-sm"></i>
+                        <span id="operator-label">Titolare</span>
+                    </button>
+
+                    <button id="sync-status-btn"
+                            type="button"
+                            onclick="openSyncModal()"
+                            title="Stato sincronizzazione e configurazione cloud"
+                            class="flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-700 active:scale-95 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 transition">
+                        <span id="sync-ping" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span id="sync-text" class="hidden sm:inline">Locale</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Contenuto principale delle schede -->
+        <main class="flex-1 px-3.5 pt-3.5 safe-bottom space-y-4">
+
+            <!-- SCHEDA 1: AGENDA IMPEGNI -->
+            <section id="view-agenda" class="space-y-3.5">
+                <!-- Riepilogo rapido -->
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" onclick="setQuickDateFilter('today')" class="bg-slate-900 hover:bg-slate-800/90 border border-slate-800 rounded-2xl p-2.5 text-center transition">
+                        <div id="stat-today" class="text-lg font-extrabold text-sky-400 leading-none">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">Oggi</div>
+                    </button>
+                    <button type="button" onclick="setQuickDateFilter('tomorrow')" class="bg-slate-900 hover:bg-slate-800/90 border border-slate-800 rounded-2xl p-2.5 text-center transition">
+                        <div id="stat-tomorrow" class="text-lg font-extrabold text-indigo-400 leading-none">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">Domani</div>
+                    </button>
+                    <button type="button" onclick="setQuickStatusFilter('Da fare')" class="bg-slate-900 hover:bg-slate-800/90 border border-slate-800 rounded-2xl p-2.5 text-center transition">
+                        <div id="stat-todo" class="text-lg font-extrabold text-amber-400 leading-none">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">Da fare</div>
+                    </button>
+                    <button type="button" onclick="setQuickStatusFilter('Completato')" class="bg-slate-900 hover:bg-slate-800/90 border border-slate-800 rounded-2xl p-2.5 text-center transition">
+                        <div id="stat-done" class="text-lg font-extrabold text-emerald-400 leading-none">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">Fatti</div>
+                    </button>
+                </div>
+
+                <!-- Barra ricerca e filtri -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+                    <div class="relative">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base"></i>
+                        <input id="search-appointments"
+                               type="search"
+                               oninput="renderAgenda()"
+                               placeholder="Cerca cliente, indirizzo, nota..."
+                               class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none">
+                    </div>
+
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <button type="button" data-status-filter="all" onclick="setStatusFilter('all')" class="status-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 shrink-0 transition">Tutti</button>
+                        <button type="button" data-status-filter="Da fare" onclick="setStatusFilter('Da fare')" class="status-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0 transition">Da fare</button>
+                        <button type="button" data-status-filter="In corso" onclick="setStatusFilter('In corso')" class="status-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0 transition">In corso</button>
+                        <button type="button" data-status-filter="Completato" onclick="setStatusFilter('Completato')" class="status-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 shrink-0 transition">Completato</button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                            <button type="button" data-assignee-filter="all" onclick="setAssigneeFilter('all')" class="assignee-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-sky-300 border border-sky-500/40 shrink-0">Tutti gli operatori</button>
+                            <button type="button" data-assignee-filter="Titolare" onclick="setAssigneeFilter('Titolare')" class="assignee-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/60 text-slate-400 border border-transparent shrink-0">Titolare</button>
+                            <button type="button" data-assignee-filter="Dipendente" onclick="setAssigneeFilter('Dipendente')" class="assignee-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/60 text-slate-400 border border-transparent shrink-0">Dipendente</button>
+                            <button type="button" data-assignee-filter="Entrambi" onclick="setAssigneeFilter('Entrambi')" class="assignee-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/60 text-slate-400 border border-transparent shrink-0">Entrambi</button>
+                        </div>
+                        <button id="clear-filters-btn"
+                                type="button"
+                                onclick="resetFilters()"
+                                class="hidden text-[11px] font-semibold text-sky-400 hover:text-sky-300 shrink-0">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista impegni -->
+                <div id="appointments-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- SCHEDA 2: NUOVO / MODIFICA IMPEGNO -->
+            <section id="view-new" class="hidden">
+                <form id="appointment-form" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div>
+                            <h2 id="form-title" class="text-base font-bold text-white">Nuovo Impegno</h2>
+                            <p class="text-xs text-slate-400">Inserimento rapido da chiamata o cantiere</p>
+                        </div>
+                        <button id="cancel-edit-btn"
+                                type="button"
+                                onclick="cancelEditAppointment()"
+                                class="hidden text-xs font-semibold text-slate-400 hover:text-white bg-slate-800 px-3 py-1.5 rounded-xl">
+                            Annulla modifica
+                        </button>
+                    </div>
+
+                    <input type="hidden" id="edit-appointment-id" value="">
+
+                    <!-- Selezione rapida da Rubrica Clienti -->
+                    <div>
+                        <label for="client-select" class="block text-xs font-semibold text-slate-300 mb-1">Seleziona da Rubrica Clienti</label>
+                        <select id="client-select"
+                                onchange="onSelectClientFromRubrica()"
+                                class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 outline-none">
+                            <option value="">-- Compila manualmente o scegli un cliente --</option>
+                        </select>
+                    </div>
+
+                    <!-- Cliente / Cantiere -->
+                    <div>
+                        <label for="app-cliente" class="block text-xs font-semibold text-slate-300 mb-1">Cliente / Cantiere *</label>
+                        <input id="app-cliente"
+                               type="text"
+                               required
+                               placeholder="Es. Rossi Mario / Cantiere Via Roma"
+                               class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none">
+                    </div>
+
+                    <!-- Telefono e Indirizzo -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="app-telefono" class="block text-xs font-semibold text-slate-300 mb-1">Telefono</label>
+                            <input id="app-telefono"
+                                   type="tel"
+                                   placeholder="Es. 333 1234567"
+                                   class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="app-indirizzo" class="block text-xs font-semibold text-slate-300 mb-1">Indirizzo / Località</label>
+                            <input id="app-indirizzo"
+                                   type="text"
+                                   placeholder="Via, civico, comune"
+                                   class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Data, Ora e Durata -->
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label for="app-data" class="block text-xs font-semibold text-slate-300 mb-1">Data *</label>
+                            <input id="app-data"
+                                   type="date"
+                                   required
+                                   class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-2.5 py-2.5 text-sm text-slate-100 outline-none">
+                        </div>
+                        <div>
+                            <label for="app-ora" class="block text-xs font-semibold text-slate-300 mb-1">Ora</label>
+                            <input id="app-ora"
+                                   type="time"
+                                   class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-2.5 py-2.5 text-sm text-slate-100 outline-none">
+                        </div>
+                        <div>
+                            <label for="app-durata" class="block text-xs font-semibold text-slate-300 mb-1">Durata (ore)</label>
+                            <input id="app-durata"
+                                   type="number"
+                                   step="0.5"
+                                   min="0.5"
+                                   value="1"
+                                   class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-2.5 py-2.5 text-sm text-slate-100 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Tipo Attività e Assegnazione -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="app-tipo" class="block text-xs font-semibold text-slate-300 mb-1">Tipo attività</label>
+                            <select id="app-tipo"
+                                    class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 outline-none">
+                                <option value="Sopralluogo">Sopralluogo</option>
+                                <option value="Intervento">Intervento</option>
+                                <option value="Preventivo">Preventivo</option>
+                                <option value="Consegna">Consegna</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="app-assegnato" class="block text-xs font-semibold text-slate-300 mb-1">Assegnato a</label>
+                            <select id="app-assegnato"
+                                    class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 outline-none">
+                                <option value="Entrambi">Entrambi</option>
+                                <option value="Titolare">Titolare</option>
+                                <option value="Dipendente">Dipendente</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Note -->
+                    <div>
+                        <label for="app-note" class="block text-xs font-semibold text-slate-300 mb-1">Note / Materiali richiesti</label>
+                        <textarea id="app-note"
+                                  rows="3"
+                                  placeholder="Dettagli della telefonata, materiali da portare, urgenze..."
+                                  class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none"></textarea>
+                    </div>
+
+                    <!-- Salva anche in rubrica -->
+                    <label class="flex items-center gap-2.5 bg-slate-950/80 border border-slate-800/80 rounded-xl px-3 py-2.5 cursor-pointer">
+                        <input id="app-save-client" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded">
+                        <span class="text-xs text-slate-300">Salva o aggiorna automaticamente il cliente nella Rubrica condivisa</span>
+                    </label>
+
+                    <button type="submit"
+                            class="w-full bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold py-3 rounded-xl text-sm transition flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-floppy-disk text-lg"></i>
+                        <span id="submit-btn-label">Salva Impegno</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- SCHEDA 3: RUBRICA CLIENTI & PONTE PC -->
+            <section id="view-rubrica" class="space-y-3.5">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-white">Rubrica Clienti</h2>
+                            <p class="text-xs text-slate-400">Anagrafica condivisa e compatibile con il PC</p>
+                        </div>
+                        <button type="button"
+                                onclick="openClientModal()"
+                                class="bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition shrink-0">
+                            <i class="ph-bold ph-user-plus text-sm"></i>
+                            Nuovo Cliente
+                        </button>
+                    </div>
+
+                    <div class="relative">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base"></i>
+                        <input id="search-clients"
+                               type="search"
+                               oninput="renderRubrica()"
+                               placeholder="Cerca cliente, città, telefono, P.IVA..."
+                               class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl pl-9 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none">
+                    </div>
+
+                    <!-- Strumenti Ponte PC (JSON) -->
+                    <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+                        <label class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl cursor-pointer flex items-center gap-1.5 transition">
+                            <i class="ph ph-upload-simple text-sky-400 text-sm"></i>
+                            Importa JSON Clienti
+                            <input id="import-clients-json" type="file" accept=".json,application/json" class="hidden">
+                        </label>
+                        <button type="button"
+                                onclick="exportClientsJson()"
+                                class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                            <i class="ph ph-download-simple text-emerald-400 text-sm"></i>
+                            Esporta JSON Clienti
+                        </button>
+                        <button type="button"
+                                onclick="exportBozzeJson()"
+                                class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                            <i class="ph ph-file-code text-amber-400 text-sm"></i>
+                            Esporta Bozze PC
+                        </button>
+                    </div>
+                </div>
+
+                <div id="clients-list" class="space-y-2.5"></div>
+            </section>
+        </main>
+
+        <!-- Barra di navigazione inferiore fissa (3 tab con tasto centrale +) -->
+        <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-md border-t border-slate-800">
+            <div class="max-w-xl mx-auto grid grid-cols-3 items-center px-2 py-1.5">
+                <button id="nav-agenda"
+                        type="button"
+                        onclick="switchTab('agenda')"
+                        class="flex flex-col items-center justify-center py-1.5 rounded-xl text-sky-400 transition">
+                    <i class="ph-fill ph-calendar-check text-xl"></i>
+                    <span class="text-[11px] font-semibold mt-0.5">Agenda</span>
+                </button>
+
+                <button id="nav-new"
+                        type="button"
+                        onclick="switchTab('new')"
+                        class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <span class="w-9 h-9 rounded-full bg-sky-500 text-slate-950 flex items-center justify-center shadow-md shadow-sky-500/20">
+                        <i class="ph-bold ph-plus text-lg"></i>
+                    </span>
+                    <span class="text-[11px] font-semibold mt-0.5">Nuovo</span>
+                </button>
+
+                <button id="nav-rubrica"
+                        type="button"
+                        onclick="switchTab('rubrica')"
+                        class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                    <i class="ph ph-address-book text-xl"></i>
+                    <span class="text-[11px] font-semibold mt-0.5">Rubrica</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Modale Cliente (Nuovo / Modifica) -->
+    <div id="client-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <h3 id="client-modal-title" class="text-base font-bold text-white">Nuovo Cliente</h3>
+                <button type="button" onclick="closeClientModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <form id="client-modal-form" class="space-y-3">
+                <input type="hidden" id="cli-id" value="">
+                <div>
+                    <label for="cli-nome" class="block text-xs font-semibold text-slate-300 mb-1">Nome / Ragione Sociale *</label>
+                    <input id="cli-nome" type="text" required class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2 text-sm text-slate-100 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="cli-tel" class="block text-xs font-semibold text-slate-300 mb-1">Telefono</label>
+                        <input id="cli-tel" type="tel" class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2 text-sm text-slate-100 outline-none">
+                    </div>
+                    <div>
+                        <label for="cli-email" class="block text-xs font-semibold text-slate-300 mb-1">Email / PEC</label>
+                        <input id="cli-email" type="email" class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2 text-sm text-slate-100 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label for="cli-indirizzo" class="block text-xs font-semibold text-slate-300 mb-1">Indirizzo</label>
+                    <input id="cli-indirizzo" type="text" class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2 text-sm text-slate-100 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="cli-cap-citta" class="block text-xs font-semibold text-slate-300 mb-1">CAP / Città</label>
+                        <input id="cli-cap-citta" type="text" class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2 text-sm text-slate-100 outline-none">
+                    </div>
+                    <div>
+                        <label for="cli-piva" class="block text-xs font-semibold text-slate-300 mb-1">P.IVA / C.F.</label>
+                        <input id="cli-piva" type="text" class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl px-3 py-2 text-sm text-slate-100 outline-none">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeClientModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Annulla</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 hover:bg-sky-400">Salva Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modale Sincronizzazione Cloud & Guida Telefoni -->
+    <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <h3 class="text-base font-bold text-white">Sincronizzazione &amp; Telefoni</h3>
+                <button type="button" onclick="closeSyncModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs text-slate-300">
+                <div class="font-bold text-sky-400">Come installare su Android e iPhone</div>
+                <p><strong class="text-white">Android (Chrome):</strong> menu <span class="font-mono">⋮</span> → <em>Aggiungi a schermata Home</em> / <em>Installa</em>.</p>
+                <p><strong class="text-white">iPhone (Safari):</strong> tasto <em>Condividi</em> → <em>Aggiungi a Home</em>.</p>
+            </div>
+
+            <div class="space-y-1.5">
+                <label for="firebase-config-input" class="block text-xs font-semibold text-slate-300">Configurazione Firebase Cloud (JSON)</label>
+                <p class="text-[11px] text-slate-400">Incolla qui l'oggetto <span class="font-mono">firebaseConfig</span> condiviso per sincronizzare Titolare e Dipendente in tempo reale. Se lasciato vuoto, resta attiva la modalità Locale.</p>
+                <textarea id="firebase-config-input"
+                          rows="5"
+                          placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+                          class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-xl p-2.5 text-xs font-mono text-slate-200 outline-none"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button type="button"
+                        onclick="clearCustomCloudConfig()"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-amber-300 hover:bg-slate-700">
+                    Usa Modalità Locale
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                            onclick="closeSyncModal()"
+                            class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">
+                        Chiudi
+                    </button>
+                    <button type="button"
+                            onclick="saveCustomCloudConfig()"
+                            class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 hover:bg-sky-400">
+                        Salva Cloud
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Conferma Personalizzato (sostituisce confirm()) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-4 space-y-4">
+            <p id="confirm-modal-message" class="text-sm text-slate-100 leading-relaxed"></p>
+            <div class="flex justify-end gap-2">
+                <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Annulla</button>
+                <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-400">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Avviso Toast (sostituisce alert()) -->
+    <div id="toast" class="hidden fixed top-16 inset-x-0 z-[70] flex justify-center px-4 pointer-events-none">
+        <div id="toast-inner" class="bg-slate-800 border border-slate-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg max-w-md text-center"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const CUSTOM_CLOUD_STORAGE_KEY = 'molinc_custom_firebase_config_v1';
+        const OPERATOR_STORAGE_KEY = 'molinc_operator_v1';
+        const LOCAL_STORAGE_KEY_APPS = 'molinc_demo_appointments_v1';
+        const LOCAL_STORAGE_KEY_CLIENTS = 'molinc_demo_clients_v1';
+        const LOGO_IMAGE_SRC = 'logo_2.jpg';
+
+        const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'molinc-srls-agenda';
+
+        let firebaseConfig = null;
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            } else {
+                const savedCustom = localStorage.getItem(CUSTOM_CLOUD_STORAGE_KEY);
+                if (savedCustom) firebaseConfig = JSON.parse(savedCustom);
+            }
+        } catch (e) {
+            console.warn('Configurazione Firebase non valida o assente:', e);
+        }
+
+        let app = null;
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let isLocalDemoMode = !firebaseConfig;
+        let isReadyForCloud = false;
+        let listenersStarted = false;
+        let toastTimeout = null;
+
+        const state = {
+            operator: localStorage.getItem(OPERATOR_STORAGE_KEY) || 'Titolare',
+            activeTab: 'agenda',
+            statusFilter: 'all',
+            assigneeFilter: 'all',
+            dateFilter: 'all',
+            appointments: [],
+            clients: []
+        };
+
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getTodayIsoDate() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getTomorrowIsoDate() {
+            const d = new Date();
+            d.setDate(d.getDate() + 1);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function showToast(message, type = 'info') {
+            const toastEl = document.getElementById('toast');
+            const innerEl = document.getElementById('toast-inner');
+            if (!toastEl || !innerEl) return;
+
+            innerEl.textContent = message;
+            innerEl.className = 'text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg max-w-md text-center border ' + (
+                type === 'error'
+                    ? 'bg-rose-950/95 border-rose-700 text-rose-100'
+                    : 'bg-slate-800/95 border-slate-700 text-white'
+            );
+            toastEl.classList.remove('hidden');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastEl.classList.add('hidden');
+            }, 2800);
+        }
+
+        function askConfirm(message) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirm-modal');
+                const msgEl = document.getElementById('confirm-modal-message');
+                const okBtn = document.getElementById('confirm-ok-btn');
+                const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+                if (!modal || !msgEl || !okBtn || !cancelBtn) {
+                    resolve(true);
+                    return;
+                }
+
+                msgEl.textContent = message;
+                modal.classList.remove('hidden');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    okBtn.removeEventListener('click', onOk);
+                    cancelBtn.removeEventListener('click', onCancel);
+                    resolve(result);
+                };
+
+                const onOk = () => cleanup(true);
+                const onCancel = () => cleanup(false);
+
+                okBtn.addEventListener('click', onOk);
+                cancelBtn.addEventListener('click', onCancel);
+            });
+        }
+
+        function readLocalDemoData(key) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function writeLocalDemoData(key, list) {
+            try {
+                localStorage.setItem(key, JSON.stringify(list));
+            } catch (e) {
+                console.warn('Impossibile scrivere nella memoria locale:', e);
+            }
+        }
+
+        function persistDemoSnapshot() {
+            writeLocalDemoData(LOCAL_STORAGE_KEY_APPS, state.appointments);
+            writeLocalDemoData(LOCAL_STORAGE_KEY_CLIENTS, state.clients);
+            refreshClientSelect();
+            renderAgenda();
+            renderRubrica();
+        }
+
+        function setupHomeScreenIcon() {
+            try {
+                const logoUrl = new URL(LOGO_IMAGE_SRC, window.location.href).href;
+                const appleIconEl = document.getElementById('apple-touch-icon-link');
+                if (appleIconEl) {
+                    appleIconEl.setAttribute('href', logoUrl);
+                }
+
+                const scopeUrl = new URL('./', window.location.href).pathname;
+                const manifestLinkEl = document.getElementById('manifest-link');
+
+                const buildPngIconDataUrl = (imgSource) => {
+                    return new Promise((resolve) => {
+                        const probe = new Image();
+                        probe.crossOrigin = 'anonymous';
+                        probe.onload = () => {
+                            try {
+                                const size = 512;
+                                const canvas = document.createElement('canvas');
+                                canvas.width = size;
+                                canvas.height = size;
+                                const ctx = canvas.getContext('2d');
+                                if (!ctx) {
+                                    resolve(logoUrl);
+                                    return;
+                                }
+                                ctx.fillStyle = '#FFFFFF';
+                                ctx.fillRect(0, 0, size, size);
+
+                                const pad = 48;
+                                const maxW = size - pad * 2;
+                                const maxH = size - pad * 2;
+                                const ratio = Math.min(maxW / (probe.naturalWidth || 1), maxH / (probe.naturalHeight || 1));
+                                const drawW = (probe.naturalWidth || 1) * ratio;
+                                const drawH = (probe.naturalHeight || 1) * ratio;
+                                const drawX = (size - drawW) / 2;
+                                const drawY = (size - drawH) / 2;
+
+                                ctx.drawImage(probe, drawX, drawY, drawW, drawH);
+                                resolve(canvas.toDataURL('image/png'));
+                            } catch (canvasErr) {
+                                resolve(logoUrl);
+                            }
+                        };
+                        probe.onerror = () => resolve(logoUrl);
+                        probe.src = imgSource;
+                    });
+                };
+
+                buildPngIconDataUrl(logoUrl).then((pngIconUrl) => {
+                    const manifestData = {
+                        id: scopeUrl,
+                        name: 'MoLInc Srls - Agenda & Interventi',
+                        short_name: 'MoLInc Agenda',
+                        description: 'Agenda condivisa e rubrica clienti MoLInc Srls per Android e iPhone',
+                        start_url: scopeUrl,
+                        scope: scopeUrl,
+                        display: 'standalone',
+                        orientation: 'portrait',
+                        background_color: '#14181F',
+                        theme_color: '#14181F',
+                        icons: [
+                            { src: pngIconUrl, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                            { src: pngIconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                        ]
+                    };
+
+                    const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+                    const manifestUrl = URL.createObjectURL(manifestBlob);
+                    if (manifestLinkEl) {
+                        if (manifestLinkEl.dataset.blobUrl) {
+                            URL.revokeObjectURL(manifestLinkEl.dataset.blobUrl);
+                        }
+                        manifestLinkEl.dataset.blobUrl = manifestUrl;
+                        manifestLinkEl.setAttribute('href', manifestUrl);
+                    }
+                });
+
+                if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                    navigator.serviceWorker.register('./service-worker.js', { scope: scopeUrl }).catch((swErr) => {
+                        console.warn('Service worker non registrato:', swErr);
+                    });
+                }
+            } catch (e) {
+                console.warn('Configurazione icona PWA saltata:', e);
+            }
+        }
+
+        window.toggleOperator = function() {
+            state.operator = state.operator === 'Titolare' ? 'Dipendente' : 'Titolare';
+            localStorage.setItem(OPERATOR_STORAGE_KEY, state.operator);
+            updateOperatorUI();
+            showToast(`Operatore attivo: ${state.operator}`);
+        };
+
+        function updateOperatorUI() {
+            const labelEl = document.getElementById('operator-label');
+            const iconEl = document.getElementById('operator-icon');
+            if (labelEl) labelEl.textContent = state.operator;
+            if (iconEl) {
+                iconEl.className = state.operator === 'Titolare'
+                    ? 'ph-bold ph-user-gear text-sky-400 text-sm'
+                    : 'ph-bold ph-hard-hat text-amber-400 text-sm';
+            }
+        }
+
+        window.switchTab = function(tabName) {
+            state.activeTab = tabName;
+            const sections = {
+                agenda: document.getElementById('view-agenda'),
+                new: document.getElementById('view-new'),
+                rubrica: document.getElementById('view-rubrica')
+            };
+            Object.entries(sections).forEach(([key, el]) => {
+                if (!el) return;
+                el.classList.toggle('hidden', key !== tabName);
+            });
+
+            const navAgenda = document.getElementById('nav-agenda');
+            const navNew = document.getElementById('nav-new');
+            const navRubrica = document.getElementById('nav-rubrica');
+
+            if (navAgenda) {
+                navAgenda.className = `flex flex-col items-center justify-center py-1.5 rounded-xl transition ${tabName === 'agenda' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'}`;
+                const icon = navAgenda.querySelector('i');
+                if (icon) icon.className = `${tabName === 'agenda' ? 'ph-fill' : 'ph'} ph-calendar-check text-xl`;
+            }
+            if (navNew) {
+                navNew.className = `flex flex-col items-center justify-center py-1.5 rounded-xl transition ${tabName === 'new' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'}`;
+            }
+            if (navRubrica) {
+                navRubrica.className = `flex flex-col items-center justify-center py-1.5 rounded-xl transition ${tabName === 'rubrica' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'}`;
+                const icon = navRubrica.querySelector('i');
+                if (icon) icon.className = `${tabName === 'rubrica' ? 'ph-fill' : 'ph'} ph-address-book text-xl`;
+            }
+
+            if (tabName === 'new' && !document.getElementById('edit-appointment-id').value) {
+                const dateInput = document.getElementById('app-data');
+                if (dateInput && !dateInput.value) dateInput.value = getTodayIsoDate();
+            }
+        };
+
+        function updateFilterChipsUI() {
+            document.querySelectorAll('.status-chip').forEach((btn) => {
+                const val = btn.dataset.statusFilter;
+                const active = state.statusFilter === val;
+                btn.className = `status-chip px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition ${
+                    active ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`;
+            });
+
+            document.querySelectorAll('.assignee-chip').forEach((btn) => {
+                const val = btn.dataset.assigneeFilter;
+                const active = state.assigneeFilter === val;
+                btn.className = `assignee-chip px-2.5 py-1 rounded-lg text-[11px] font-medium shrink-0 border transition ${
+                    active
+                        ? 'bg-slate-800 text-sky-300 border-sky-500/40'
+                        : 'bg-slate-800/60 text-slate-400 border-transparent'
+                }`;
+            });
+
+            const clearBtn = document.getElementById('clear-filters-btn');
+            const hasActiveFilter = state.statusFilter !== 'all' || state.assigneeFilter !== 'all' || state.dateFilter !== 'all' || Boolean(document.getElementById('search-appointments')?.value?.trim());
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', !hasActiveFilter);
+            }
+        }
+
+        window.setStatusFilter = function(status) {
+            state.statusFilter = state.statusFilter === status && status !== 'all' ? 'all' : status;
+            updateFilterChipsUI();
+            renderAgenda();
+        };
+
+        window.setQuickStatusFilter = function(status) {
+            state.statusFilter = state.statusFilter === status ? 'all' : status;
+            state.dateFilter = 'all';
+            updateFilterChipsUI();
+            renderAgenda();
+        };
+
+        window.setAssigneeFilter = function(assignee) {
+            state.assigneeFilter = assignee;
+            updateFilterChipsUI();
+            renderAgenda();
+        };
+
+        window.setQuickDateFilter = function(dateKey) {
+            state.dateFilter = state.dateFilter === dateKey ? 'all' : dateKey;
+            updateFilterChipsUI();
+            renderAgenda();
+        };
+
+        window.resetFilters = function() {
+            state.statusFilter = 'all';
+            state.assigneeFilter = 'all';
+            state.dateFilter = 'all';
+            const searchEl = document.getElementById('search-appointments');
+            if (searchEl) searchEl.value = '';
+            updateFilterChipsUI();
+            renderAgenda();
+        };
+
+        function getStatusBadgeClass(status) {
+            if (status === 'Completato') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+            if (status === 'In corso') return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+            return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        }
+
+        function getTipoBadgeClass(tipo) {
+            if (tipo === 'Preventivo') return 'bg-violet-500/15 text-violet-300 border-violet-500/30';
+            if (tipo === 'Consegna') return 'bg-teal-500/15 text-teal-300 border-teal-500/30';
+            if (tipo === 'Intervento') return 'bg-orange-500/15 text-orange-300 border-orange-500/30';
+            return 'bg-slate-800 text-slate-300 border-slate-700';
+        }
+
+        function renderAgenda() {
+            const listEl = document.getElementById('appointments-list');
+            if (!listEl) return;
+
+            const todayStr = getTodayIsoDate();
+            const tomorrowStr = getTomorrowIsoDate();
+
+            const todayCount = state.appointments.filter(a => a.data === todayStr).length;
+            const tomorrowCount = state.appointments.filter(a => a.data === tomorrowStr).length;
+            const todoCount = state.appointments.filter(a => a.stato === 'Da fare').length;
+            const doneCount = state.appointments.filter(a => a.stato === 'Completato').length;
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(val);
+            };
+            setText('stat-today', todayCount);
+            setText('stat-tomorrow', tomorrowCount);
+            setText('stat-todo', todoCount);
+            setText('stat-done', doneCount);
+
+            const q = (document.getElementById('search-appointments')?.value || '').trim().toLowerCase();
+
+            const filtered = state.appointments
+                .filter((item) => {
+                    if (state.statusFilter !== 'all' && item.stato !== state.statusFilter) return false;
+                    if (state.assigneeFilter !== 'all' && item.assegnatoA !== state.assigneeFilter) return false;
+                    if (state.dateFilter === 'today' && item.data !== todayStr) return false;
+                    if (state.dateFilter === 'tomorrow' && item.data !== tomorrowStr) return false;
+                    if (q) {
+                        const haystack = `${item.cliente || ''} ${item.indirizzo || ''} ${item.note || ''} ${item.tipo || ''} ${item.telefono || ''}`.toLowerCase();
+                        if (!haystack.includes(q)) return false;
+                    }
+                    return true;
+                })
+                .sort((a, b) => {
+                    const da = `${a.data || '9999-99-99'}T${a.ora || '23:59'}`;
+                    const dbVal = `${b.data || '9999-99-99'}T${b.ora || '23:59'}`;
+                    return da.localeCompare(dbVal);
+                });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-8 text-center space-y-2">
+                        <i class="ph ph-calendar-blank text-3xl text-slate-500"></i>
+                        <div class="text-sm font-semibold text-slate-300">Nessun impegno trovato</div>
+                        <p class="text-xs text-slate-500">Tocca il tasto <strong class="text-slate-300">+ Nuovo</strong> in basso per aggiungere un appuntamento.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map((item) => {
+                const safeId = escapeHtml(item.id);
+                const cliente = escapeHtml(item.cliente || 'Senza nome');
+                const tipo = escapeHtml(item.tipo || 'Intervento');
+                const stato = escapeHtml(item.stato || 'Da fare');
+                const dataStr = escapeHtml(item.data || '');
+                const oraStr = item.ora ? escapeHtml(item.ora) : '';
+                const durataStr = item.durata ? `${escapeHtml(item.durata)}h` : '';
+                const indirizzo = item.indirizzo ? escapeHtml(item.indirizzo) : '';
+                const telefono = item.telefono ? escapeHtml(item.telefono) : '';
+                const assegnato = escapeHtml(item.assegnatoA || 'Entrambi');
+                const note = item.note ? escapeHtml(item.note) : '';
+                const mapsHref = indirizzo ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.indirizzo)}` : '';
+                const telHref = telefono ? `tel:${encodeURIComponent(item.telefono.replace(/\s+/g, ''))}` : '';
+
+                const isTodayBadge = item.data === todayStr
+                    ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500 text-slate-950">OGGI</span>'
+                    : item.data === tomorrowStr
+                        ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">DOMANI</span>'
+                        : '';
+
+                return `
+                    <article class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    ${isTodayBadge}
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getTipoBadgeClass(tipo)}">${tipo}</span>
+                                    <span class="text-xs font-semibold text-slate-300">${dataStr}${oraStr ? ` · ${oraStr}` : ''}${durataStr ? ` (${durataStr})` : ''}</span>
+                                </div>
+                                <h3 class="text-base font-bold text-white leading-snug break-words">${cliente}</h3>
+                            </div>
+
+                            <button type="button"
+                                    onclick="cycleAppointmentStatus('${safeId}')"
+                                    title="Tocca per cambiare stato"
+                                    class="px-2.5 py-1 rounded-xl text-[11px] font-bold border shrink-0 active:scale-95 transition ${getStatusBadgeClass(stato)}">
+                                ${stato}
+                            </button>
+                        </div>
+
+                        ${indirizzo ? `
+                            <div class="flex items-center gap-1.5 text-xs text-slate-300">
+                                <i class="ph ph-map-pin text-sky-400 shrink-0"></i>
+                                <span class="truncate">${indirizzo}</span>
+                            </div>
+                        ` : ''}
+
+                        ${note ? `<p class="text-xs text-slate-400 bg-slate-950/70 border border-slate-800/70 rounded-xl px-3 py-2 whitespace-pre-line">${note}</p>` : ''}
+
+                        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/70">
+                            <span class="text-[11px] text-slate-400">
+                                Op.: <strong class="text-slate-200">${assegnato}</strong>
+                            </span>
+
+                            <div class="flex items-center gap-1.5">
+                                ${telHref ? `
+                                    <a href="${telHref}"
+                                       class="bg-slate-800 hover:bg-slate-700 text-emerald-400 p-2 rounded-xl transition"
+                                       title="Chiama ${telefono}">
+                                        <i class="ph-bold ph-phone text-sm"></i>
+                                    </a>
+                                ` : ''}
+                                ${mapsHref ? `
+                                    <a href="${mapsHref}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="bg-slate-800 hover:bg-slate-700 text-sky-400 p-2 rounded-xl transition"
+                                       title="Apri navigatore">
+                                        <i class="ph-bold ph-navigation-arrow text-sm"></i>
+                                    </a>
+                                ` : ''}
+                                <button type="button"
+                                        onclick="editAppointment('${safeId}')"
+                                        class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition"
+                                        title="Modifica impegno">
+                                    <i class="ph-bold ph-pencil-simple text-sm"></i>
+                                </button>
+                                <button type="button"
+                                        onclick="deleteAppointment('${safeId}')"
+                                        class="bg-slate-800 hover:bg-rose-950 text-rose-400 p-2 rounded-xl transition"
+                                        title="Elimina impegno">
+                                    <i class="ph-bold ph-trash text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function resetAppointmentForm() {
+            const editIdEl = document.getElementById('edit-appointment-id');
+            const titleEl = document.getElementById('form-title');
+            const submitLabelEl = document.getElementById('submit-btn-label');
+            const cancelBtnEl = document.getElementById('cancel-edit-btn');
+            const formEl = document.getElementById('appointment-form');
+
+            if (editIdEl) editIdEl.value = '';
+            if (titleEl) titleEl.textContent = 'Nuovo Impegno';
+            if (submitLabelEl) submitLabelEl.textContent = 'Salva Impegno';
+            if (cancelBtnEl) cancelBtnEl.classList.add('hidden');
+            if (formEl) formEl.reset();
+
+            const dateEl = document.getElementById('app-data');
+            const durEl = document.getElementById('app-durata');
+            const saveCliEl = document.getElementById('app-save-client');
+            if (dateEl) dateEl.value = getTodayIsoDate();
+            if (durEl) durEl.value = '1';
+            if (saveCliEl) saveCliEl.checked = true;
+        }
+
+        window.cancelEditAppointment = function() {
+            resetAppointmentForm();
+            switchTab('agenda');
+        };
+
+        window.editAppointment = function(id) {
+            const item = state.appointments.find(a => a.id === id);
+            if (!item) return;
+
+            document.getElementById('edit-appointment-id').value = item.id;
+            document.getElementById('form-title').textContent = 'Modifica Impegno';
+            document.getElementById('submit-btn-label').textContent = 'Aggiorna Impegno';
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+            document.getElementById('app-cliente').value = item.cliente || '';
+            document.getElementById('app-telefono').value = item.telefono || '';
+            document.getElementById('app-indirizzo').value = item.indirizzo || '';
+            document.getElementById('app-data').value = item.data || getTodayIsoDate();
+            document.getElementById('app-ora').value = item.ora || '';
+            document.getElementById('app-durata').value = item.durata || 1;
+            document.getElementById('app-tipo').value = item.tipo || 'Intervento';
+            document.getElementById('app-assegnato').value = item.assegnatoA || 'Entrambi';
+            document.getElementById('app-note').value = item.note || '';
+
+            switchTab('new');
+        };
+
+        window.onSelectClientFromRubrica = function() {
+            const selectEl = document.getElementById('client-select');
+            if (!selectEl || !selectEl.value) return;
+            const cli = state.clients.find(c => c.id === selectEl.value);
+            if (!cli) return;
+
+            document.getElementById('app-cliente').value = cli.nome || '';
+            document.getElementById('app-telefono').value = cli.tel || '';
+            const fullAddr = [cli.indirizzo, cli.cap_citta].filter(Boolean).join(', ');
+            if (fullAddr) {
+                document.getElementById('app-indirizzo').value = fullAddr;
+            }
+        };
+
+        function refreshClientSelect() {
+            const selectEl = document.getElementById('client-select');
+            if (!selectEl) return;
+            const currentVal = selectEl.value;
+            const sorted = [...state.clients].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'it'));
+            selectEl.innerHTML = '<option value="">-- Compila manualmente o scegli un cliente --</option>' +
+                sorted.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nome)}${c.cap_citta ? ` (${escapeHtml(c.cap_citta)})` : ''}</option>`).join('');
+            selectEl.value = currentVal;
+        }
+
+        function renderRubrica() {
+            const listEl = document.getElementById('clients-list');
+            if (!listEl) return;
+
+            const q = (document.getElementById('search-clients')?.value || '').trim().toLowerCase();
+            const filtered = state.clients
+                .filter((c) => {
+                    if (!q) return true;
+                    const hay = `${c.nome || ''} ${c.tel || ''} ${c.email || ''} ${c.indirizzo || ''} ${c.cap_citta || ''} ${c.piva || ''}`.toLowerCase();
+                    return hay.includes(q);
+                })
+                .sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'it'));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-8 text-center space-y-2">
+                        <i class="ph ph-users text-3xl text-slate-500"></i>
+                        <div class="text-sm font-semibold text-slate-300">Nessun cliente in rubrica</div>
+                        <p class="text-xs text-slate-500">Aggiungi un cliente o importa il tuo file JSON.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map((cli) => {
+                const safeId = escapeHtml(cli.id);
+                const nome = escapeHtml(cli.nome || 'Cliente');
+                const tel = cli.tel ? escapeHtml(cli.tel) : '';
+                const email = cli.email ? escapeHtml(cli.email) : '';
+                const indirizzo = [cli.indirizzo, cli.cap_citta].filter(Boolean).map(escapeHtml).join(' · ');
+                const piva = cli.piva ? escapeHtml(cli.piva) : '';
+                const telHref = tel ? `tel:${encodeURIComponent(cli.tel.replace(/\s+/g, ''))}` : '';
+
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-bold text-white truncate">${nome}</h3>
+                                ${indirizzo ? `<div class="text-xs text-slate-400 truncate mt-0.5">${indirizzo}</div>` : ''}
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 mt-1">
+                                    ${tel ? `<span><i class="ph ph-phone text-emerald-400 mr-1"></i>${tel}</span>` : ''}
+                                    ${email ? `<span class="truncate"><i class="ph ph-envelope text-sky-400 mr-1"></i>${email}</span>` : ''}
+                                    ${piva ? `<span class="text-slate-400">P.IVA/CF: ${piva}</span>` : ''}
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0">
+                                ${telHref ? `
+                                    <a href="${telHref}" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 p-2 rounded-xl" title="Chiama">
+                                        <i class="ph-bold ph-phone text-sm"></i>
+                                    </a>
+                                ` : ''}
+                                <button type="button" onclick="openClientModal('${safeId}')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl" title="Modifica">
+                                    <i class="ph-bold ph-pencil-simple text-sm"></i>
+                                </button>
+                                <button type="button" onclick="deleteClient('${safeId}')" class="bg-slate-800 hover:bg-rose-950 text-rose-400 p-2 rounded-xl" title="Elimina">
+                                    <i class="ph-bold ph-trash text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openClientModal = function(clientId = '') {
+            const modal = document.getElementById('client-modal');
+            const titleEl = document.getElementById('client-modal-title');
+            if (!modal || !titleEl) return;
+
+            if (clientId) {
+                const cli = state.clients.find(c => c.id === clientId);
+                if (!cli) return;
+                titleEl.textContent = 'Modifica Cliente';
+                document.getElementById('cli-id').value = cli.id;
+                document.getElementById('cli-nome').value = cli.nome || '';
+                document.getElementById('cli-tel').value = cli.tel || '';
+                document.getElementById('cli-email').value = cli.email || '';
+                document.getElementById('cli-indirizzo').value = cli.indirizzo || '';
+                document.getElementById('cli-cap-citta').value = cli.cap_citta || '';
+                document.getElementById('cli-piva').value = cli.piva || '';
+            } else {
+                titleEl.textContent = 'Nuovo Cliente';
+                document.getElementById('client-modal-form').reset();
+                document.getElementById('cli-id').value = '';
+            }
+            modal.classList.remove('hidden');
+        };
+
+        window.closeClientModal = function() {
+            const modal = document.getElementById('client-modal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.openSyncModal = function() {
+            const modal = document.getElementById('sync-modal');
+            const inputEl = document.getElementById('firebase-config-input');
+            if (inputEl) {
+                inputEl.value = localStorage.getItem(CUSTOM_CLOUD_STORAGE_KEY) || '';
+            }
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeSyncModal = function() {
+            const modal = document.getElementById('sync-modal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.saveCustomCloudConfig = function() {
+            const inputEl = document.getElementById('firebase-config-input');
+            const raw = (inputEl?.value || '').trim();
+            if (!raw) {
+                showToast('Incolla una configurazione JSON valida o usa Modalità Locale.', 'error');
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object' || !parsed.apiKey || !parsed.projectId) {
+                    showToast('Configurazione incompleta: servono almeno apiKey e projectId.', 'error');
+                    return;
+                }
+                localStorage.setItem(CUSTOM_CLOUD_STORAGE_KEY, JSON.stringify(parsed));
+                window.location.reload();
+            } catch (e) {
+                showToast('JSON non valido. Controlla virgole e virgolette.', 'error');
+            }
+        };
+
+        window.clearCustomCloudConfig = function() {
+            localStorage.removeItem(CUSTOM_CLOUD_STORAGE_KEY);
+            window.location.reload();
+        };
+
+        function downloadJsonFile(filename, dataObj) {
+            const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        window.exportClientsJson = function() {
+            const payload = state.clients.map(c => ({
+                nome: c.nome || '',
+                tel: c.tel || '',
+                email: c.email || '',
+                indirizzo: c.indirizzo || '',
+                cap_citta: c.cap_citta || '',
+                piva: c.piva || ''
+            }));
+            downloadJsonFile('clienti_salvati.json', payload);
+            showToast('Esportato clienti_salvati.json');
+        };
+
+        window.exportBozzeJson = function() {
+            const payload = state.appointments.map(a => ({
+                id: a.id,
+                cliente: a.cliente || '',
+                telefono: a.telefono || '',
+                indirizzo: a.indirizzo || '',
+                data: a.data || '',
+                ora: a.ora || '',
+                durata: a.durata || 1,
+                tipo: a.tipo || 'Intervento',
+                assegnatoA: a.assegnatoA || 'Entrambi',
+                stato: a.stato || 'Da fare',
+                note: a.note || ''
+            }));
+            downloadJsonFile('archivio_bozze.json', payload);
+            showToast('Esportato archivio_bozze.json');
+        };
+
+        async function ensureCloudReady() {
+            if (isLocalDemoMode) return false;
+            if (!db || !auth) return false;
+            if (currentUser && isReadyForCloud) return true;
+            try {
+                if (!auth.currentUser) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
+                } else {
+                    currentUser = auth.currentUser;
+                }
+                isReadyForCloud = Boolean(currentUser);
+                return isReadyForCloud;
+            } catch (e) {
+                console.error('Errore connessione cloud:', e);
+                return false;
+            }
+        }
+
+        document.getElementById('appointment-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const editId = document.getElementById('edit-appointment-id').value;
+            const cliente = document.getElementById('app-cliente').value.trim();
+            const telefono = document.getElementById('app-telefono').value.trim();
+            const indirizzo = document.getElementById('app-indirizzo').value.trim();
+            const data = document.getElementById('app-data').value;
+            const ora = document.getElementById('app-ora').value;
+            const durata = parseFloat(document.getElementById('app-durata').value) || 1;
+            const tipo = document.getElementById('app-tipo').value;
+            const assegnatoA = document.getElementById('app-assegnato').value;
+            const note = document.getElementById('app-note').value.trim();
+            const saveClient = document.getElementById('app-save-client').checked;
+
+            if (!cliente || !data) {
+                showToast('Compila almeno Cliente e Data.', 'error');
+                return;
+            }
+
+            const nowIso = new Date().toISOString();
+            const payload = {
+                cliente,
+                telefono,
+                indirizzo,
+                data,
+                ora,
+                durata,
+                tipo,
+                assegnatoA,
+                note,
+                modificatoDa: state.operator,
+                updatedAt: nowIso
+            };
+
+            const cloudReady = await ensureCloudReady();
+            if (!isLocalDemoMode && !cloudReady) {
+                showToast('Connessione cloud non pronta, riprova tra un attimo.', 'error');
+                return;
+            }
+
+            try {
+                if (isLocalDemoMode) {
+                    if (editId) {
+                        state.appointments = state.appointments.map(a => a.id === editId ? { ...a, ...payload } : a);
+                        showToast('Impegno aggiornato in locale');
+                    } else {
+                        state.appointments.push({
+                            id: `app_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                            ...payload,
+                            stato: 'Da fare',
+                            inseritoDa: state.operator,
+                            createdAt: nowIso
+                        });
+                        showToast('Nuovo impegno salvato');
+                    }
+                    if (saveClient) {
+                        const existing = state.clients.find(c => (c.nome || '').toLowerCase() === cliente.toLowerCase());
+                        if (existing) {
+                            existing.tel = telefono || existing.tel || '';
+                            existing.indirizzo = indirizzo || existing.indirizzo || '';
+                            existing.updatedAt = nowIso;
+                        } else {
+                            state.clients.push({
+                                id: `cli_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                nome: cliente,
+                                tel: telefono,
+                                email: '',
+                                indirizzo,
+                                cap_citta: '',
+                                piva: '',
+                                createdAt: nowIso
+                            });
+                        }
+                    }
+                    persistDemoSnapshot();
+                    resetAppointmentForm();
+                    switchTab('agenda');
+                    return;
+                }
+
+                const appsCol = collection(db, 'artifacts', appId, 'public', 'data', 'appuntamenti');
+                if (editId) {
+                    await updateDoc(doc(appsCol, editId), payload);
+                    showToast('Impegno aggiornato nel cloud');
+                } else {
+                    await addDoc(appsCol, {
+                        ...payload,
+                        stato: 'Da fare',
+                        inseritoDa: state.operator,
+                        createdAt: nowIso
+                    });
+                    showToast('Nuovo impegno salvato nel cloud');
+                }
+
+                if (saveClient) {
+                    const clientsCol = collection(db, 'artifacts', appId, 'public', 'data', 'clienti');
+                    const existing = state.clients.find(c => (c.nome || '').toLowerCase() === cliente.toLowerCase());
+                    if (existing) {
+                        await updateDoc(doc(clientsCol, existing.id), {
+                            tel: telefono || existing.tel || '',
+                            indirizzo: indirizzo || existing.indirizzo || '',
+                            updatedAt: nowIso
+                        });
+                    } else {
+                        await addDoc(clientsCol, {
+                            nome: cliente,
+                            tel: telefono,
+                            email: '',
+                            indirizzo,
+                            cap_citta: '',
+                            piva: '',
+                            createdAt: nowIso
+                        });
+                    }
+                }
+
+                resetAppointmentForm();
+                switchTab('agenda');
+            } catch (err) {
+                console.error('Errore salvataggio impegno:', err);
+                showToast('Errore durante il salvataggio', 'error');
+            }
+        });
+
+        window.cycleAppointmentStatus = async function(id) {
+            const item = state.appointments.find(a => a.id === id);
+            if (!item) return;
+
+            const order = ['Da fare', 'In corso', 'Completato'];
+            const nextStatus = order[(order.indexOf(item.stato) + 1) % order.length];
+            const nowIso = new Date().toISOString();
+
+            if (isLocalDemoMode) {
+                state.appointments = state.appointments.map(a => a.id === id ? {
+                    ...a,
+                    stato: nextStatus,
+                    modificatoDa: state.operator,
+                    updatedAt: nowIso
+                } : a);
+                persistDemoSnapshot();
+                showToast(`Stato: ${nextStatus}`);
+                return;
+            }
+
+            const cloudReady = await ensureCloudReady();
+            if (!cloudReady) {
+                showToast('Connessione cloud non pronta', 'error');
+                return;
+            }
+
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'appuntamenti', id);
+                await updateDoc(ref, {
+                    stato: nextStatus,
+                    modificatoDa: state.operator,
+                    updatedAt: nowIso
+                });
+                showToast(`Stato aggiornato: ${nextStatus}`);
+            } catch (err) {
+                console.error('Errore cambio stato:', err);
+                showToast('Errore aggiornamento stato', 'error');
+            }
+        };
+
+        window.deleteAppointment = async function(id) {
+            const ok = await askConfirm('Vuoi eliminare definitivamente questo impegno?');
+            if (!ok) return;
+
+            if (isLocalDemoMode) {
+                state.appointments = state.appointments.filter(a => a.id !== id);
+                persistDemoSnapshot();
+                showToast('Impegno eliminato');
+                return;
+            }
+
+            const cloudReady = await ensureCloudReady();
+            if (!cloudReady) {
+                showToast('Connessione cloud non pronta', 'error');
+                return;
+            }
+
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'appuntamenti', id));
+                showToast('Impegno eliminato dal cloud');
+            } catch (err) {
+                console.error('Errore eliminazione impegno:', err);
+                showToast('Errore eliminazione', 'error');
+            }
+        };
+
+        document.getElementById('client-modal-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('cli-id').value;
+            const nome = document.getElementById('cli-nome').value.trim();
+            const tel = document.getElementById('cli-tel').value.trim();
+            const email = document.getElementById('cli-email').value.trim();
+            const indirizzo = document.getElementById('cli-indirizzo').value.trim();
+            const cap_citta = document.getElementById('cli-cap-citta').value.trim();
+            const piva = document.getElementById('cli-piva').value.trim();
+            const nowIso = new Date().toISOString();
+
+            if (!nome) return;
+
+            const dataToSave = { nome, tel, email, indirizzo, cap_citta, piva, updatedAt: nowIso };
+
+            if (isLocalDemoMode) {
+                if (id) {
+                    state.clients = state.clients.map(c => c.id === id ? { ...c, ...dataToSave } : c);
+                    showToast('Cliente aggiornato');
+                } else {
+                    state.clients.push({
+                        id: `cli_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                        ...dataToSave,
+                        createdAt: nowIso
+                    });
+                    showToast('Cliente aggiunto alla rubrica');
+                }
+                persistDemoSnapshot();
+                closeClientModal();
+                return;
+            }
+
+            const cloudReady = await ensureCloudReady();
+            if (!cloudReady) {
+                showToast('Connessione cloud non pronta', 'error');
+                return;
+            }
+
+            try {
+                const clientsCol = collection(db, 'artifacts', appId, 'public', 'data', 'clienti');
+                if (id) {
+                    await updateDoc(doc(clientsCol, id), dataToSave);
+                    showToast('Cliente aggiornato nel cloud');
+                } else {
+                    await addDoc(clientsCol, { ...dataToSave, createdAt: nowIso });
+                    showToast('Cliente aggiunto alla rubrica cloud');
+                }
+                closeClientModal();
+            } catch (err) {
+                console.error('Errore salvataggio cliente:', err);
+                showToast('Errore salvataggio cliente', 'error');
+            }
+        });
+
+        window.deleteClient = async function(id) {
+            const ok = await askConfirm('Vuoi rimuovere questo cliente dalla rubrica?');
+            if (!ok) return;
+
+            if (isLocalDemoMode) {
+                state.clients = state.clients.filter(c => c.id !== id);
+                persistDemoSnapshot();
+                showToast('Cliente eliminato');
+                return;
+            }
+
+            const cloudReady = await ensureCloudReady();
+            if (!cloudReady) {
+                showToast('Connessione cloud non pronta', 'error');
+                return;
+            }
+
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'clienti', id));
+                showToast('Cliente eliminato dal cloud');
+            } catch (err) {
+                console.error('Errore eliminazione cliente:', err);
+                showToast('Errore eliminazione cliente', 'error');
+            }
+        };
+
+        document.getElementById('import-clients-json').addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            try {
+                const text = await file.text();
+                const parsed = JSON.parse(text);
+                const entries = Array.isArray(parsed) ? parsed : Object.values(parsed || {});
+                let importedCount = 0;
+                const nowIso = new Date().toISOString();
+
+                if (isLocalDemoMode) {
+                    for (const item of entries) {
+                        const nome = (item?.nome || '').trim();
+                        if (!nome) continue;
+                        const existing = state.clients.find(c => (c.nome || '').toLowerCase() === nome.toLowerCase());
+                        const row = {
+                            nome,
+                            tel: item?.tel || '',
+                            email: item?.email || '',
+                            indirizzo: item?.indirizzo || '',
+                            cap_citta: item?.cap_citta || '',
+                            piva: item?.piva || '',
+                            updatedAt: nowIso
+                        };
+                        if (existing) {
+                            Object.assign(existing, row);
+                        } else {
+                            state.clients.push({
+                                id: `cli_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                ...row,
+                                createdAt: nowIso
+                            });
+                        }
+                        importedCount++;
+                    }
+                    persistDemoSnapshot();
+                    showToast(`Importati ${importedCount} clienti in locale`);
+                } else {
+                    const cloudReady = await ensureCloudReady();
+                    if (!cloudReady) {
+                        showToast('Connessione cloud non pronta', 'error');
+                        return;
+                    }
+                    const clientsCol = collection(db, 'artifacts', appId, 'public', 'data', 'clienti');
+                    for (const item of entries) {
+                        const nome = (item?.nome || '').trim();
+                        if (!nome) continue;
+                        const existing = state.clients.find(c => (c.nome || '').toLowerCase() === nome.toLowerCase());
+                        const row = {
+                            nome,
+                            tel: item?.tel || '',
+                            email: item?.email || '',
+                            indirizzo: item?.indirizzo || '',
+                            cap_citta: item?.cap_citta || '',
+                            piva: item?.piva || '',
+                            updatedAt: nowIso
+                        };
+                        if (existing) {
+                            await updateDoc(doc(clientsCol, existing.id), row);
+                        } else {
+                            await addDoc(clientsCol, { ...row, createdAt: nowIso });
+                        }
+                        importedCount++;
+                    }
+                    showToast(`Importati ${importedCount} clienti nel cloud`);
+                }
+            } catch (err) {
+                console.error('Errore importazione JSON:', err);
+                showToast('File JSON non valido', 'error');
+            } finally {
+                e.target.value = '';
+            }
+        });
+
+        function startRealtimeListeners() {
+            if (listenersStarted || !currentUser || !db) return;
+            listenersStarted = true;
+
+            const appsRef = collection(db, 'artifacts', appId, 'public', 'data', 'appuntamenti');
+            onSnapshot(appsRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach((docSnap) => {
+                    list.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                state.appointments = list;
+                writeLocalDemoData(LOCAL_STORAGE_KEY_APPS, list);
+                renderAgenda();
+            }, (err) => {
+                console.error('Errore sync appuntamenti:', err);
+                showToast('Errore ricezione dati agenda', 'error');
+            });
+
+            const clientsRef = collection(db, 'artifacts', appId, 'public', 'data', 'clienti');
+            onSnapshot(clientsRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach((docSnap) => {
+                    list.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                state.clients = list;
+                writeLocalDemoData(LOCAL_STORAGE_KEY_CLIENTS, list);
+                refreshClientSelect();
+                renderRubrica();
+            }, (err) => {
+                console.error('Errore sync clienti:', err);
+                showToast('Errore ricezione rubrica clienti', 'error');
+            });
+        }
+
+        async function initApp() {
+            setupHomeScreenIcon();
+            updateOperatorUI();
+            updateFilterChipsUI();
+            resetAppointmentForm();
+
+            state.appointments = readLocalDemoData(LOCAL_STORAGE_KEY_APPS);
+            state.clients = readLocalDemoData(LOCAL_STORAGE_KEY_CLIENTS);
+            refreshClientSelect();
+            renderAgenda();
+            renderRubrica();
+
+            const syncTextEl = document.getElementById('sync-text');
+            const syncPingEl = document.getElementById('sync-ping');
+
+            if (!firebaseConfig) {
+                isLocalDemoMode = true;
+                if (syncTextEl) syncTextEl.textContent = 'Locale';
+                if (syncPingEl) syncPingEl.className = 'w-2 h-2 rounded-full bg-amber-400';
+                return;
+            }
+
+            try {
+                isLocalDemoMode = false;
+                app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                try {
+                    await enableIndexedDbPersistence(db);
+                } catch (persistenceErr) {
+                    // Ignora se già attiva su altra scheda o non supportata
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        currentUser = user;
+                        isReadyForCloud = true;
+                        if (syncTextEl) syncTextEl.textContent = 'Cloud Live';
+                        if (syncPingEl) syncPingEl.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                        startRealtimeListeners();
+                    } else {
+                        try {
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                                currentUser = cred.user;
+                            } else {
+                                const cred = await signInAnonymously(auth);
+                                currentUser = cred.user;
+                            }
+                            isReadyForCloud = Boolean(currentUser);
+                        } catch (authErr) {
+                            console.error('Errore autenticazione cloud:', authErr);
+                            if (syncTextEl) syncTextEl.textContent = 'Locale';
+                            if (syncPingEl) syncPingEl.className = 'w-2 h-2 rounded-full bg-amber-400';
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error('Errore inizializzazione Firebase:', e);
+                isLocalDemoMode = true;
+                if (syncTextEl) syncTextEl.textContent = 'Locale';
+                if (syncPingEl) syncPingEl.className = 'w-2 h-2 rounded-full bg-amber-400';
+            }
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
